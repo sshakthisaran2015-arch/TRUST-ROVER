@@ -1,0 +1,230 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRUST-ROVER | TARS Control Center</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #080e1b;
+    color: #e8f1ff;
+}
+
+header {
+    padding: 22px;
+    background: #101c30;
+    border-bottom: 1px solid #263b59;
+}
+
+header h1 {
+    margin: 0;
+    color: #38bdf8;
+    letter-spacing: 2px;
+}
+
+header p {
+    color: #94a3b8;
+}
+
+main {
+    max-width: 1100px;
+    margin: auto;
+    padding: 24px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 18px;
+}
+
+.card {
+    background: #111e32;
+    border: 1px solid #263b59;
+    border-radius: 12px;
+    padding: 22px;
+}
+
+.card h3 {
+    color: #94a3b8;
+    margin-top: 0;
+}
+
+.value {
+    font-size: 27px;
+    font-weight: bold;
+    color: #38bdf8;
+}
+
+.status {
+    color: #34d399;
+    font-weight: bold;
+}
+
+button {
+    background: #0284c7;
+    color: white;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+    margin: 5px;
+}
+
+button:hover {
+    background: #0369a1;
+}
+
+#log {
+    line-height: 2;
+    color: #a5f3fc;
+    overflow-wrap: anywhere;
+}
+
+footer {
+    padding: 25px;
+    text-align: center;
+    color: #64748b;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>TRUST-ROVER</h1>
+    <p>Trust-Aware Robotics Research Platform</p>
+    <span class="status">● SIMULATION DASHBOARD</span>
+</header>
+
+<main>
+
+    <h2>TARS Intelligence Center</h2>
+
+    <div class="grid">
+
+        <div class="card">
+            <h3>Ultrasonic Confidence</h3>
+            <div class="value" id="ultra">--</div>
+        </div>
+
+        <div class="card">
+            <h3>IR Input Confidence</h3>
+            <div class="value" id="ir">--</div>
+        </div>
+
+        <div class="card">
+            <h3>Sensor Disagreement</h3>
+            <div class="value" id="disagreement">--</div>
+        </div>
+
+        <div class="card">
+            <h3>Robot Mode</h3>
+            <div class="value" id="mode">--</div>
+        </div>
+
+    </div>
+
+    <h2>Experimental Controls</h2>
+
+    <div class="card">
+        <button onclick="runTest('clear')">Clear Path</button>
+        <button onclick="runTest('obstacle')">Obstacle</button>
+        <button onclick="runTest('disagreement')">Disagreement</button>
+        <button onclick="runTest('invalid')">Invalid Reading</button>
+        <button onclick="runTest('close')">Close Obstacle</button>
+
+        <h3>Experiment Output</h3>
+        <div id="log">Waiting for experiment...</div>
+    </div>
+
+</main>
+
+<footer>
+    TRUST-ROVER | TARS Research Prototype v0.1
+</footer>
+
+<script>
+
+function runTest(type) {
+
+    let data;
+
+    switch(type) {
+
+        case "clear":
+            data = {distance:60, left:false, right:false, valid:true};
+            break;
+
+        case "obstacle":
+            data = {distance:15, left:true, right:true, valid:true};
+            break;
+
+        case "disagreement":
+            data = {distance:60, left:true, right:false, valid:true};
+            break;
+
+        case "invalid":
+            data = {distance:0, left:false, right:false, valid:false};
+            break;
+
+        case "close":
+            data = {distance:10, left:false, right:false, valid:true};
+            break;
+    }
+
+    let ultrasonic = data.valid &&
+        data.distance > 0 && data.distance <= 400 ? 100 : 0;
+
+    let ir = 100;
+
+    let ultrasonicObstacle =
+        data.distance > 0 && data.distance < 25;
+
+    let irObstacle = data.left || data.right;
+
+    let disagreement = ultrasonic > 0 &&
+        ultrasonicObstacle !== irObstacle;
+
+    let mode;
+
+    if(ultrasonic === 0) {
+        mode = "SAFE STOP";
+    } else if(disagreement || ultrasonicObstacle || irObstacle) {
+        mode = "CAUTIOUS";
+    } else {
+        mode = "NORMAL";
+    }
+
+    document.getElementById("ultra").innerText =
+        ultrasonic + "%";
+
+    document.getElementById("ir").innerText =
+        ir + "%";
+
+    document.getElementById("disagreement").innerText =
+        disagreement ? "YES" : "NO";
+
+    document.getElementById("mode").innerText = mode;
+
+    document.getElementById("log").innerHTML =
+        "Experiment: " + type +
+        "<br>Distance: " + data.distance + " cm" +
+        "<br>Mode: " + mode +
+        "<br>Disagreement: " + (disagreement ? "YES" : "NO") +
+        "<br>Input type: SIMULATED";
+
+}
+
+</script>
+
+</body>
+</html>
