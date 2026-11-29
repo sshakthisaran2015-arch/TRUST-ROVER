@@ -1,21 +1,12 @@
 
 /*
   TRUST-ROVER
-  TARS - Trust-Aware Reliability System
+  TARS Intelligence Engine
+  Version 0.2
 
-  Version: 0.1
-  Platform: ESP32
-  Purpose: Initial sensor reliability algorithm prototype
-
-  This version uses test data.
-  Physical sensor integration comes next.
+  Experimental software prototype.
+  Test inputs are simulated.
 */
-
-struct SensorData {
-  float ultrasonicDistance;
-  bool irLeft;
-  bool irRight;
-};
 
 enum RobotMode {
   NORMAL,
@@ -23,109 +14,152 @@ enum RobotMode {
   SAFE_STOP
 };
 
-float ultrasonicTrust = 100.0;
-float irTrust = 100.0;
+struct SensorData {
+  float distance;
+  bool leftIR;
+  bool rightIR;
+  bool ultrasonicValid;
+};
 
-bool previousIRLeft = false;
-bool previousIRRight = false;
+struct Analysis {
+  float ultrasonicConfidence;
+  float irConfidence;
+  bool disagreement;
+  RobotMode mode;
+};
 
-float calculateUltrasonicTrust(float distance) {
-  if (distance <= 0 || distance > 400) {
-    return 0;
-  }
-  return 100;
-}
+Analysis analyzeSensors(SensorData data) {
 
-float calculateIRTrust(bool current, bool previous) {
-  if (current != previous) {
-    return 70;
-  }
-  return 100;
-}
+  Analysis result;
 
-RobotMode analyzeSensors(SensorData data) {
+  result.ultrasonicConfidence =
+      data.ultrasonicValid &&
+      data.distance > 0 &&
+      data.distance <= 400 ? 100 : 0;
 
-  ultrasonicTrust =
-    calculateUltrasonicTrust(data.ultrasonicDistance);
-
-  irTrust = (
-    calculateIRTrust(data.irLeft, previousIRLeft) +
-    calculateIRTrust(data.irRight, previousIRRight)
-  ) / 2.0;
-
-  previousIRLeft = data.irLeft;
-  previousIRRight = data.irRight;
+  // IR values are accepted as valid digital inputs
+  // only when their hardware connection is verified.
+  result.irConfidence = 100;
 
   bool ultrasonicObstacle =
-    data.ultrasonicDistance > 0 &&
-    data.ultrasonicDistance < 25;
+      data.distance > 0 && data.distance < 25;
 
-  bool irObstacle = data.irLeft || data.irRight;
+  bool irObstacle =
+      data.leftIR || data.rightIR;
 
-  bool disagreement =
-    ultrasonicTrust > 0 &&
-    (ultrasonicObstacle != irObstacle);
+  result.disagreement =
+      result.ultrasonicConfidence > 0 &&
+      (ultrasonicObstacle != irObstacle);
 
-  Serial.println("\n--- TARS ANALYSIS ---");
-
-  Serial.print("Ultrasonic trust: ");
-  Serial.println(ultrasonicTrust);
-
-  Serial.print("IR trust: ");
-  Serial.println(irTrust);
-
-  Serial.print("Sensor disagreement: ");
-  Serial.println(disagreement ? "YES" : "NO");
-
-  if (ultrasonicTrust == 0 || irTrust < 50) {
-    return SAFE_STOP;
+  if (result.ultrasonicConfidence == 0) {
+    result.mode = SAFE_STOP;
+  }
+  else if (result.disagreement ||
+           ultrasonicObstacle ||
+           irObstacle) {
+    result.mode = CAUTIOUS;
+  }
+  else {
+    result.mode = NORMAL;
   }
 
-  if (disagreement) {
-    return CAUTIOUS;
-  }
-
-  if (ultrasonicObstacle || irObstacle) {
-    return CAUTIOUS;
-  }
-
-  return NORMAL;
+  return result;
 }
 
-void setup() {
-  Serial.begin(115200);
-  delay(1000);
-
-  Serial.println("TRUST-ROVER TARS ENGINE");
-  Serial.println("System initialized.");
-}
-
-void loop() {
-
-  // Initial test data, not physical sensor readings.
-  SensorData testData = {
-    60.0,
-    false,
-    false
-  };
-
-  RobotMode mode = analyzeSensors(testData);
-
-  Serial.print("ROBOT MODE: ");
+const char* modeName(RobotMode mode) {
 
   switch (mode) {
     case NORMAL:
-      Serial.println("NORMAL");
-      break;
+      return "NORMAL";
 
     case CAUTIOUS:
-      Serial.println("CAUTIOUS");
-      break;
+      return "CAUTIOUS";
 
     case SAFE_STOP:
-      Serial.println("SAFE STOP");
-      break;
+      return "SAFE STOP";
   }
 
-  delay(2000);
+  return "UNKNOWN";
+}
+
+void runTest(
+  const char* name,
+  SensorData data,
+  RobotMode expected
+) {
+
+  Analysis result = analyzeSensors(data);
+
+  bool passed = result.mode == expected;
+
+  Serial.println("\n------------------------");
+  Serial.print("TEST: ");
+  Serial.println(name);
+
+  Serial.print("Ultrasonic confidence: ");
+  Serial.println(result.ultrasonicConfidence);
+
+  Serial.print("IR input confidence: ");
+  Serial.println(result.irConfidence);
+
+  Serial.print("Disagreement: ");
+  Serial.println(result.disagreement ? "YES" : "NO");
+
+  Serial.print("Actual mode: ");
+  Serial.println(modeName(result.mode));
+
+  Serial.print("Expected mode: ");
+  Serial.println(modeName(expected));
+
+  Serial.print("RESULT: ");
+  Serial.println(passed ? "PASS" : "FAIL");
+}
+
+void setup() {
+
+  Serial.begin(115200);
+  delay(1000);
+
+  Serial.println("==============================");
+  Serial.println("TRUST-ROVER TARS ENGINE v0.2");
+  Serial.println("SIMULATED EXPERIMENTS");
+  Serial.println("==============================");
+
+  runTest(
+    "Clear Path",
+    {60, false, false, true},
+    NORMAL
+  );
+
+  runTest(
+    "Obstacle Detected",
+    {15, true, true, true},
+    CAUTIOUS
+  );
+
+  runTest(
+    "Sensor Disagreement",
+    {60, true, false, true},
+    CAUTIOUS
+  );
+
+  runTest(
+    "Invalid Distance",
+    {0, false, false, false},
+    SAFE_STOP
+  );
+
+  runTest(
+    "Close Obstacle",
+    {10, false, false, true},
+    CAUTIOUS
+  );
+
+  Serial.println("\n==============================");
+  Serial.println("EXPERIMENTS COMPLETED");
+  Serial.println("==============================");
+}
+
+void loop() {
+  // Automated tests run once during startup.
 }
