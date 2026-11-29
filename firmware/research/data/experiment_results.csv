@@ -1,0 +1,6 @@
+Test_ID,Scenario,Ultrasonic_cm,Left_IR,Right_IR,Expected_Mode,Actual_Mode,Notes
+E1,Clear Path,,,,NORMAL,,
+E2,Obstacle Detected,,,,CAUTIOUS,,
+E3,Sensor Disagreement,,,,CAUTIOUS,,
+E4,Invalid Distance,,,,SAFE_STOP,,
+E5,Close Obstacle,,,,CAUTIOUS,,
